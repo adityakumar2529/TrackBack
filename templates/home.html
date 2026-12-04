@@ -1,0 +1,187 @@
+{% extends "base.html" %}{% block body %}
+<section class="hero-section">
+  <div class="container hero-content">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-7">
+        <div class="eyebrow">✦ YOUR CAMPUS, CONNECTED</div>
+        <h1>Lost something?<br><span>Let's bring it back.</span></h1>
+        <p class="hero-copy">A simpler way to report lost belongings, discover found items and reconnect people with the things that matter.</p>
+        <div class="d-flex flex-wrap gap-3 mt-4">
+          <a class="btn btn-hero-light" href="/report/lost">I lost something →</a>
+          <a class="btn btn-hero-glass" href="/report/found">I found something</a>
+        </div>
+        <div class="hero-proof">✓ One platform. Clear updates. Safer returns.</div>
+      </div>
+      <div class="col-lg-5">
+        <div class="hero-visual">
+          <div class="floating-card top-float">🔎 <span><b>Search smarter</b><small>Find matching reports</small></span></div>
+          <div class="phone-card">
+            <div class="phone-label">TRACKBACK • ITEM UPDATE</div>
+            <div class="phone-emoji">🎒</div>
+            <h3>Backpack found</h3>
+            <p>Library · Recently</p>
+            <div class="phone-status">● Waiting for owner</div>
+            <div class="phone-line"></div>
+            <div class="phone-line short"></div>
+          </div>
+          <div class="floating-card bottom-float">✓ <span><b>Safe return</b><small>Verified ownership</small></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="stats-section">
+  <div class="container">
+    <div class="stats-panel">
+      <div class="stat">
+        <span class="stat-icon purple">⌕</span>
+        <div><b>{{ items|selectattr('kind','equalto','lost')|list|length }}</b><small>Lost reports</small></div>
+      </div>
+      <i></i>
+      <div class="stat">
+        <span class="stat-icon blue">⌑</span>
+        <div><b>{{ items|selectattr('kind','equalto','found')|list|length }}</b><small>Found reports</small></div>
+      </div>
+      <i></i>
+      <div class="stat">
+        <span class="stat-icon green">✓</span>
+        <div><b>{{ items|selectattr('status','equalto','Returned')|list|length }}</b><small>Items returned</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="listing-section">
+  <div class="container">
+    <div class="section-heading">
+      <div>
+        <div class="kicker">COMMUNITY BOARD</div>
+        <h2>Explore item reports</h2>
+        <p>Browse recent reports from your campus community.</p>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="/report/lost" class="btn soft-purple">+ Report lost</a>
+        <a href="/report/found" class="btn soft-blue">+ Report found</a>
+      </div>
+    </div>
+
+    <form class="search-panel row g-2 align-items-center" method="get">
+      <div class="col-lg-4">
+        <input class="form-control" name="q" placeholder="Search keyword (wallet, keys...)" value="{{ q }}">
+      </div>
+      <div class="col-md-4 col-lg-2">
+        <select name="category" class="form-select border-0 shadow-none">
+          <option value="">All Categories</option>
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if selected_category == cat %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4 col-lg-2">
+        <input class="form-control" name="location" placeholder="Location..." value="{{ selected_location }}">
+      </div>
+      <div class="col-md-4 col-lg-2">
+        <select name="status" class="form-select border-0 shadow-none">
+          <option value="">All Statuses</option>
+          {% for st in statuses %}
+            <option value="{{ st }}" {% if selected_status == st %}selected{% endif %}>{{ st }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-lg-1">
+        <button class="btn btn-search w-100">Filter</button>
+      </div>
+      <div class="col-6 col-lg-1">
+        <a href="/" class="btn btn-reset w-100">Clear</a>
+      </div>
+    </form>
+
+    <div class="row g-4 mt-1">
+      {% for item in items %}
+        <div class="col-md-6 col-xl-4">
+          <a href="{{ url_for('item_detail', item_id=item.id) }}" class="card-link">
+            <article class="item-card">
+              <div class="d-flex justify-content-between">
+                <span class="type {{ 'lost' if item.kind=='lost' else 'found' }}">{{ item.kind|title }} item</span>
+                <span class="status">{{ item.status }}</span>
+              </div>
+              <div class="item-art">
+                {% if item.image_filename %}
+                  <img src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="{{ item.title }}">
+                {% elif item.category=='Electronics' %}🎧
+                {% elif item.category=='Wallets & Cards' %}👛
+                {% elif item.category=='Keys' %}🔑
+                {% elif item.category=='Bags' %}🎒
+                {% elif item.category=='Clothing' %}🧥
+                {% elif item.category=='Books' %}📚
+                {% else %}📦{% endif %}
+              </div>
+              <div class="kicker">{{ item.category }}</div>
+              <h3>{{ item.title }}</h3>
+              <p>{{ item.description }}</p>
+              <div class="item-meta">⌖ {{ item.location }}</div>
+            </article>
+          </a>
+        </div>
+      {% else %}
+        <div class="col-12">
+          <div class="empty-state">
+            <div>⌕</div>
+            <h3>No reports found</h3>
+            <p>Try clearing your filters or add a new report to the community board.</p>
+            <a href="/report/found" class="btn btn-search">Add a found item</a>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="how-section" id="how-it-works">
+  <div class="container">
+    <div class="text-center mb-4">
+      <div class="kicker">SIMPLE FROM START TO RETURN</div>
+      <h2>How TrackBack works</h2>
+      <p>Three clear steps to help belongings find their way home.</p>
+    </div>
+    <div class="row g-4">
+      <div class="col-md-4">
+        <div class="step-card">
+          <span>01</span>
+          <div class="step-emoji">📝</div>
+          <h3>Report an item</h3>
+          <p>Share the item's details, category and where it was lost or found.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="step-card">
+          <span>02</span>
+          <div class="step-emoji">🔎</div>
+          <h3>Search and connect</h3>
+          <p>Browse reports and look for items that match the details you know.</p>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="step-card">
+          <span>03</span>
+          <div class="step-emoji">🤝</div>
+          <h3>Verify and return</h3>
+          <p>Submit an ownership claim for review before an item is returned.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="bottom-cta">
+  <div class="container cta">
+    <div>
+      <div class="kicker">HELP YOUR COMMUNITY</div>
+      <h2>Every lost item deserves a way home.</h2>
+      <p>Start a report and help make campus lost-and-found easier.</p>
+    </div>
+    <a href="/register" class="btn btn-hero-light">Join TrackBack →</a>
+  </div>
+</section>
+{% endblock %}

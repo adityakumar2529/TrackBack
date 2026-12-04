@@ -1,0 +1,32 @@
+{% block body %}
+<div class="auth-wrap">
+  <div class="formbox">
+    <span class="form-badge">Campus Community</span>
+    <h2>Create account</h2>
+    <p class="form-sub">Join TrackBack to report lost belongings, post found items, and track recovery updates.</p>
+
+    <form method="post">
+      <div class="mb-3">
+        <label class="form-label" for="name">Full name</label>
+        <input id="name" class="form-control" name="name" placeholder="e.g. Aditya Sharma" required>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label" for="email">University email</label>
+        <input id="email" class="form-control" name="email" type="email" placeholder="name@university.edu" required>
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" class="form-control" name="password" type="password" minlength="8" placeholder="At least 8 characters" required>
+      </div>
+
+      <button type="submit" class="btn btn-brand w-100">Create account →</button>
+    </form>
+
+    <div class="form-foot">
+      Already have an account? <a href="/login">Log in</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="auth-wrap">
+  <div class="formbox">
+    <span class="form-badge">Welcome Back</span>
+    <h2>Log in to TrackBack</h2>
+    <p class="form-sub">Enter your details to manage your reports and ownership claims.</p>
+
+    <form method="post">
+      <div class="mb-3">
+        <label class="form-label" for="email">Email address</label>
+        <input id="email" class="form-control" name="email" type="email" placeholder="name@university.edu" required>
+      </div>
+
+      <div class="mb-4">
+        <label class="form-label" for="password">Password</label>
+        <input id="password" class="form-control" name="password" type="password" placeholder="Enter your password" required>
+      </div>
+
+      <button type="submit" class="btn btn-brand w-100">Log in →</button>
+    </form>
+
+    <div class="form-foot">
+      New to TrackBack? <a href="/register">Create an account</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

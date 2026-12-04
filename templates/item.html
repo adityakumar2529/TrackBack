@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block body %}
+<div class="auth-wrap">
+  <div class="formbox wide">
+    <div class="mb-3">
+      <a href="{{ url_for('home') }}" class="text-decoration-none small fw-semibold">← Back to all reports</a>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span class="type {{ 'lost' if item.kind == 'lost' else 'found' }}">{{ item.kind|title }} item</span>
+      <span class="status">{{ item.status }}</span>
+    </div>
+
+    <h2>{{ item.title }}</h2>
+    <p class="form-sub mb-3">
+      <strong>Category:</strong> {{ item.category }} ·
+      <strong>Location:</strong> {{ item.location }}{% if reporter %} ·
+      <strong>Reported by:</strong> {{ reporter.name }}{% endif %}
+    </p>
+
+    {% if item.image_filename %}
+      <img src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="{{ item.title }}" class="detail-img">
+    {% endif %}
+
+    <div class="mb-4">
+      <div class="kicker">DESCRIPTION</div>
+      <p class="mb-0">{{ item.description }}</p>
+    </div>
+
+    {% if item.latitude is not none and item.longitude is not none %}
+      <div class="mb-4">
+        <div class="kicker">PINNED LOCATION</div>
+        <div id="detail-map" class="map-box"></div>
+        <div class="small text-muted mt-1">Coordinates: {{ "%.5f"|format(item.latitude) }}, {{ "%.5f"|format(item.longitude) }}</div>
+      </div>
+    {% endif %}
+
+    <hr class="my-4">
+
+    <div class="mb-4">
+      <div class="kicker">POSSIBLE MATCH SUGGESTIONS</div>
+      {% if suggestions %}
+        <div class="d-flex flex-column gap-2">
+          {% for s in suggestions %}
+            <a href="{{ url_for('item_detail', item_id=s.id) }}" class="text-decoration-none border rounded-3 p-3 bg-light text-dark d-flex justify-content-between align-items-center">
+              <div>
+                <div class="fw-bold">{{ s.title }}</div>
+                <div class="small text-muted">{{ s.kind|title }} · {{ s.category }} · {{ s.location }}</div>
+              </div>
+              <span class="status">{{ s.status }}</span>
+            </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-0">No matching {{ 'found' if item.kind == 'lost' else 'lost' }} reports yet.</p>
+      {% endif %}
+    </div>
+
+    <hr class="my-4">
+
+    <div class="mb-2">
+      <div class="kicker">OWNERSHIP CLAIM</div>
+      {% if item.status == "Returned" %}
+        <p class="small text-muted mb-0">This item has already been verified and returned to its owner.</p>
+      {% elif current_user %}
+        <p class="small text-muted mb-2">Think this belongs to you or matches your report? Submit proof details for admin verification.</p>
+        <form method="post" action="{{ url_for('submit_claim', item_id=item.id) }}">
+          <div class="mb-3">
+            <textarea name="proof_notes" rows="3" class="form-control" placeholder="Describe unique marks, serial numbers, lockscreen wallpaper, or contents inside..." required></textarea>
+          </div>
+          <button type="submit" class="btn btn-brand w-100">Submit Ownership Claim →</button>
+        </form>
+      {% else %}
+        <p class="small text-muted mb-0"><a href="{{ url_for('login') }}">Log in</a> to submit an ownership claim.</p>
+      {% endif %}
+    </div>
+
+    {% if current_user and current_user.role == "admin" %}
+      <hr class="my-4">
+      <div class="p-3 rounded-3 border" style="background:#f8f6ff;">
+        <div class="kicker">ADMIN DASHBOARD CONTROLS</div>
+
+        <form method="post" action="{{ url_for('update_item_status', item_id=item.id) }}" class="row g-2 align-items-center mb-4">
+          <div class="col-sm-8">
+            <select name="status" class="form-select">
+              {% for st in statuses %}
+                <option value="{{ st }}" {% if item.status == st %}selected{% endif %}>{{ st }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-sm-4">
+            <button type="submit" class="btn btn-brand w-100">Update status</button>
+          </div>
+        </form>
+
+        <div class="kicker">SUBMITTED CLAIMS ({{ item.claims|length }})</div>
+        {% for c in item.claims %}
+          <div class="border rounded-3 p-3 mb-2 bg-white">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <strong class="small">{{ c.claimant.name }} ({{ c.claimant.email }})</strong>
+              <span class="status">{{ c.status }}</span>
+            </div>
+            <p class="small text-muted mb-2">{{ c.proof_notes }}</p>
+            {% if c.status == "Pending" %}
+              <div class="d-flex gap-2">
+                <form method="post" action="{{ url_for('review_claim', claim_id=c.id, action='approve') }}">
+                  <button type="submit" class="btn btn-sm btn-success">Approve & Mark Returned</button>
+                </form>
+                <form method="post" action="{{ url_for('review_claim', claim_id=c.id, action='reject') }}">
+                  <button type="submit" class="btn btn-sm btn-outline-danger">Reject</button>
+                </form>
+              </div>
+            {% endif %}
+          </div>
+        {% else %}
+          <p class="small text-muted mb-0">No ownership claims submitted for this item yet.</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if item.latitude is not none and item.longitude is not none %}
+<script>
+  const lat = {{ item.latitude }};
+  const lng = {{ item.longitude }};
+  const detailMap = L.map("detail-map").setView([lat, lng], 17);
+
+  L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", {
+    attribution: "Tiles &copy; Esri",
+    maxZoom: 19
+  }).addTo(detailMap);
+
+  L.marker([lat, lng]).addTo(detailMap).bindPopup({{ item.title|tojson }}).openPopup();
+  setTimeout(() => detailMap.invalidateSize(), 150);
+</script>
+{% endif %}
+{% endblock %}
