@@ -21,7 +21,7 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
-app.config["MAX_CONTENT_LENGTH"] = 5 * 1024 * 1024  # 5 MB
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # 8 MB for high-res photos
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 ITEM_STATUSES = ["Lost", "Found", "Claim Pending", "Returned"]
 CATEGORIES = [
@@ -80,7 +80,9 @@ class Claim(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     item_id = db.Column(db.Integer, db.ForeignKey("item.id"), nullable=False)
     user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False)
-    proof_notes = db.Column(db.Text, nullable=False)
+    prn = db.Column(db.String(50), nullable=False)
+    phone = db.Column(db.String(30), nullable=False)
+    proof_notes = db.Column(db.Text, nullable=True, default="")
     status = db.Column(db.String(20), default="Pending", nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     claimant = db.relationship("User", backref="claims")
@@ -223,23 +225,36 @@ def item_detail(item_id):
     item = db.get_or_404(Item, item_id)
     reporter = db.session.get(User, item.user_id)
 
-    opposite_kind = "found" if item.kind == "lost" else "lost"
-    first_word = item.title.split()[0] if item.title.split() else item.title
-    suggestions = (
-        Item.query.filter(
-            Item.id != item.id,
-            Item.kind == opposite_kind,
-            Item.status != "Returned",
-            db.or_(
-                Item.category == item.category,
-                Item.location.ilike(f"%{item.location}%"),
-                Item.title.ilike(f"%{first_word}%"),
-            ),
-        )
-        .order_by(Item.id.desc())
-        .limit(4)
-        .all()
-    )
+    # Smart match scoring across active items (prioritizes opposite type, category, location, keywords)
+    keywords = {
+        w.lower()
+        for w in (item.title + " " + item.description).replace(",", " ").split()
+        if len(w) >= 3
+    }
+    candidates = Item.query.filter(Item.id != item.id, Item.status != "Returned").all()
+    scored = []
+    for c in candidates:
+        score = 0
+        if c.kind != item.kind:
+            score += 4
+        if c.category == item.category:
+            score += 3
+        if item.location and c.location and (
+            item.location.lower() in c.location.lower()
+            or c.location.lower() in item.location.lower()
+        ):
+            score += 2
+        c_words = {
+            w.lower()
+            for w in (c.title + " " + c.description).replace(",", " ").split()
+            if len(w) >= 3
+        }
+        score += len(keywords & c_words) * 2
+        if score >= 3:
+            scored.append((score, c.id, c))
+
+    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    suggestions = [entry[2] for entry in scored[:4]]
 
     return render_template(
         "item.html",
@@ -254,7 +269,7 @@ def item_detail(item_id):
 def submit_claim(item_id):
     user = get_current_user()
     if not user:
-        flash("Please log in before submitting an ownership claim.")
+        flash("Please log in before claiming an item.")
         return redirect(url_for("login"))
 
     item = db.get_or_404(Item, item_id)
@@ -262,14 +277,19 @@ def submit_claim(item_id):
         flash("This item has already been returned.")
         return redirect(url_for("item_detail", item_id=item.id))
 
+    prn = request.form.get("prn", "").strip()
+    phone = request.form.get("phone", "").strip()
     proof_notes = request.form.get("proof_notes", "").strip()
-    if not proof_notes:
-        flash("Please provide details that verify your ownership.")
+
+    if not prn or not phone:
+        flash("Please enter both your University PRN and phone number.")
         return redirect(url_for("item_detail", item_id=item.id))
 
     claim = Claim(
         item_id=item.id,
         user_id=user.id,
+        prn=prn,
+        phone=phone,
         proof_notes=proof_notes,
         status="Pending",
     )
@@ -278,7 +298,7 @@ def submit_claim(item_id):
 
     db.session.add(claim)
     db.session.commit()
-    flash("Ownership claim submitted for admin verification.")
+    flash("Ownership claim submitted with your PRN and contact number!")
     return redirect(url_for("item_detail", item_id=item.id))
 
 
