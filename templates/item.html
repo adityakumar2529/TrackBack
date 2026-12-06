@@ -19,7 +19,14 @@
     </p>
 
     {% if item.image_filename %}
-      <img src="{{ url_for('static', filename='uploads/' + item.image_filename) }}" alt="{{ item.title }}" class="detail-img">
+      <div class="detail-img-wrap mb-4">
+        <img
+          src="{{ url_for('static', filename='uploads/' + item.image_filename) }}"
+          alt="{{ item.title }}"
+          class="detail-img"
+          onerror="this.parentElement.style.display='none';"
+        >
+      </div>
     {% endif %}
 
     <div class="mb-4">
@@ -52,7 +59,7 @@
           {% endfor %}
         </div>
       {% else %}
-        <p class="small text-muted mb-0">No matching {{ 'found' if item.kind == 'lost' else 'lost' }} reports yet.</p>
+        <p class="small text-muted mb-0">No similar reports found on the board yet.</p>
       {% endif %}
     </div>
 
@@ -63,15 +70,12 @@
       {% if item.status == "Returned" %}
         <p class="small text-muted mb-0">This item has already been verified and returned to its owner.</p>
       {% elif current_user %}
-        <p class="small text-muted mb-2">Think this belongs to you or matches your report? Submit proof details for admin verification.</p>
-        <form method="post" action="{{ url_for('submit_claim', item_id=item.id) }}">
-          <div class="mb-3">
-            <textarea name="proof_notes" rows="3" class="form-control" placeholder="Describe unique marks, serial numbers, lockscreen wallpaper, or contents inside..." required></textarea>
-          </div>
-          <button type="submit" class="btn btn-brand w-100">Submit Ownership Claim →</button>
-        </form>
+        <p class="small text-muted mb-3">Is this your item? Click below to enter your University PRN and phone number so we can verify ownership and contact you.</p>
+        <button type="button" class="btn btn-brand w-100" data-bs-toggle="modal" data-bs-target="#claimModal">
+          Claim This Item →
+        </button>
       {% else %}
-        <p class="small text-muted mb-0"><a href="{{ url_for('login') }}">Log in</a> to submit an ownership claim.</p>
+        <p class="small text-muted mb-0"><a href="{{ url_for('login') }}">Log in</a> to claim ownership of this item.</p>
       {% endif %}
     </div>
 
@@ -100,9 +104,14 @@
               <strong class="small">{{ c.claimant.name }} ({{ c.claimant.email }})</strong>
               <span class="status">{{ c.status }}</span>
             </div>
-            <p class="small text-muted mb-2">{{ c.proof_notes }}</p>
+            <div class="small mb-1">
+              <strong>PRN:</strong> {{ c.prn }} · <strong>Phone:</strong> {{ c.phone }}
+            </div>
+            {% if c.proof_notes %}
+              <p class="small text-muted mb-2">{{ c.proof_notes }}</p>
+            {% endif %}
             {% if c.status == "Pending" %}
-              <div class="d-flex gap-2">
+              <div class="d-flex gap-2 mt-2">
                 <form method="post" action="{{ url_for('review_claim', claim_id=c.id, action='approve') }}">
                   <button type="submit" class="btn btn-sm btn-success">Approve & Mark Returned</button>
                 </form>
@@ -119,6 +128,43 @@
     {% endif %}
   </div>
 </div>
+
+{% if current_user and item.status != "Returned" %}
+<div class="modal fade" id="claimModal" tabindex="-1" aria-labelledby="claimModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow" style="border-radius: 20px;">
+      <div class="modal-header border-0 pb-0 pt-4 px-4">
+        <div>
+          <span class="form-badge mb-1">Identity Verification</span>
+          <h5 class="modal-title fw-bold" id="claimModalLabel">Claim "{{ item.title }}"</h5>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form method="post" action="{{ url_for('submit_claim', item_id=item.id) }}">
+        <div class="modal-body px-4 pt-3">
+          <p class="small text-muted mb-3">Enter your university student/staff PRN and active phone number to verify ownership.</p>
+          <div class="mb-3">
+            <label class="form-label small fw-bold" for="prn">University PRN *</label>
+            <input id="prn" name="prn" class="form-control" placeholder="e.g. 20240104521" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-bold" for="phone">Phone Number *</label>
+            <input id="phone" name="phone" type="tel" class="form-control" placeholder="e.g. +971 50 123 4567" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-bold" for="proof_notes">Additional Identifying Details (Optional)</label>
+            <textarea id="proof_notes" name="proof_notes" rows="2" class="form-control" placeholder="Any distinguishing marks, stickers, or contents..."></textarea>
+          </div>
+        </div>
+        <div class="modal-footer border-0 px-4 pb-4 pt-1">
+          <button type="button" class="btn btn-reset" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-brand">Submit Ownership Claim →</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
