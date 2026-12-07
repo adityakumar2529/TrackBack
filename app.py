@@ -1,4 +1,5 @@
 import os
+import re
 import uuid
 from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, flash, session
@@ -21,7 +22,7 @@ app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
 UPLOAD_FOLDER = os.path.join(app.root_path, "static", "uploads")
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config["UPLOAD_FOLDER"] = UPLOAD_FOLDER
-app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # 8 MB for high-res photos
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # 8 MB
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
 ITEM_STATUSES = ["Lost", "Found", "Claim Pending", "Returned"]
 CATEGORIES = [
@@ -33,6 +34,14 @@ CATEGORIES = [
     "Books",
     "Other",
 ]
+
+# Common words ignored when matching item titles/descriptions
+STOP_WORDS = {
+    "the", "and", "with", "for", "from", "was", "has", "have", "that", "this",
+    "item", "lost", "found", "near", "floor", "room", "black", "white", "blue",
+    "red", "green", "brown", "grey", "gray", "silver", "gold", "dark", "light",
+    "small", "large", "big", "new", "old", "made", "china",
+}
 
 db = SQLAlchemy(app)
 
@@ -46,6 +55,11 @@ def parse_coord(val):
         return float(val) if val not in (None, "") else None
     except ValueError:
         return None
+
+
+def extract_keywords(text):
+    tokens = re.findall(r"[a-z0-9]+", (text or "").lower())
+    return {t for t in tokens if len(t) >= 3 and t not in STOP_WORDS}
 
 
 def get_current_user():
@@ -225,32 +239,32 @@ def item_detail(item_id):
     item = db.get_or_404(Item, item_id)
     reporter = db.session.get(User, item.user_id)
 
-    # Smart match scoring across active items (prioritizes opposite type, category, location, keywords)
-    keywords = {
-        w.lower()
-        for w in (item.title + " " + item.description).replace(",", " ").split()
-        if len(w) >= 3
-    }
-    candidates = Item.query.filter(Item.id != item.id, Item.status != "Returned").all()
+    opposite_kind = "found" if item.kind == "lost" else "lost"
+    item_words = extract_keywords(f"{item.title} {item.description}")
+    item_loc_words = extract_keywords(item.location)
+
+    candidates = Item.query.filter(
+        Item.id != item.id,
+        Item.kind == opposite_kind,
+        Item.status != "Returned",
+    ).all()
+
     scored = []
     for c in candidates:
-        score = 0
-        if c.kind != item.kind:
-            score += 4
-        if c.category == item.category:
-            score += 3
-        if item.location and c.location and (
-            item.location.lower() in c.location.lower()
-            or c.location.lower() in item.location.lower()
-        ):
-            score += 2
-        c_words = {
-            w.lower()
-            for w in (c.title + " " + c.description).replace(",", " ").split()
-            if len(w) >= 3
-        }
-        score += len(keywords & c_words) * 2
-        if score >= 3:
+        c_words = extract_keywords(f"{c.title} {c.description}")
+        c_loc_words = extract_keywords(c.location)
+
+        shared_keywords = len(item_words & c_words)
+        same_category = c.category == item.category
+        same_location = bool(item_loc_words & c_loc_words)
+
+        # Only suggest if they share a specific keyword OR share both category & location
+        if shared_keywords >= 1 or (same_category and same_location):
+            score = (
+                shared_keywords * 4
+                + (2 if same_category else 0)
+                + (2 if same_location else 0)
+            )
             scored.append((score, c.id, c))
 
     scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
